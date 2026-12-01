@@ -137,4 +137,6 @@ The Network page links to the lazy-loaded topology and physical wiring demos. Bo
 
 The inventory database stores stable device IDs, independently maintained local aliases, FRITZ! names and the last usable observation. The collector synchronizes MAC-identified hosts after each successful poll, including partial observations, without deleting absent entries. The router's name and addresses update independently of manual device assignments. Devices without a usable MAC are visible in the network snapshot and can be created manually. The dashboard can link a tracked browser record to a shared ID while retaining legacy MAC associations and IndexedDB records.
 
+Tracked IP addresses refresh only from an unambiguous current, complete router observation. A stale, incomplete or unavailable observation keeps the previously configured probe address. A manual device without router observations may supply its configured address.
+
 Device associations are stored independently from patch wiring with manual, observed or inferred provenance. Multiple devices can be assigned to each patch, switch, outlet or room target. The patch-panel JSON export covers patch wiring only. Device inventory and device associations are contained in the SQLite database and require database backup.

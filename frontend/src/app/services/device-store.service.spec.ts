@@ -3,10 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { DeviceStoreService } from './device-store.service';
 import { ProbeApiService } from './probe-api.service';
 import { NetworkApiService } from './network-api.service';
+import { of } from 'rxjs';
 
 describe('DeviceStoreService', () => {
   let service: DeviceStoreService;
   let probeApiSpy: jasmine.SpyObj<ProbeApiService>;
+  let networkApiSpy: jasmine.SpyObj<NetworkApiService>;
 
   beforeEach(async () => {
     localStorage.clear();
@@ -15,9 +17,10 @@ describe('DeviceStoreService', () => {
       'checkStatuses'
     ]);
     probeApiSpy.checkStatuses.and.resolveTo([]);
+    networkApiSpy = jasmine.createSpyObj<NetworkApiService>('NetworkApiService', ['getInventoryDevices', 'getDevices']);
 
     TestBed.configureTestingModule({
-      providers: [DeviceStoreService, { provide: ProbeApiService, useValue: probeApiSpy }, { provide: NetworkApiService, useValue: {} }]
+      providers: [DeviceStoreService, { provide: ProbeApiService, useValue: probeApiSpy }, { provide: NetworkApiService, useValue: networkApiSpy }]
     });
 
     service = TestBed.inject(DeviceStoreService);
@@ -72,5 +75,27 @@ describe('DeviceStoreService', () => {
     ).toBeRejectedWithError(
       'IP must be a valid IPv4 address.'
     );
+  });
+
+  it('updates the router name but retains the tracked address until the observation is current and complete', async () => {
+    const observedAt = '2026-01-01T10:00:00Z';
+    const entry = {
+      id: 'shared-device', macAddress: '02:00:00:00:00:01', routerName: 'Renamed', localName: null,
+      addresses: ['192.0.2.2'], reportedActive: true, observedAt, manual: false
+    };
+    const snapshot = {
+      source: 'fritz-tr064' as const, state: 'stale' as const, observedAt, router: null, hosts: [], partial: false
+    };
+    networkApiSpy.getInventoryDevices.and.returnValue(of([entry]));
+    networkApiSpy.getDevices.and.returnValue(of(snapshot));
+    await service.addDevice({
+      name: 'Old name', type: 'PC', ip: '192.0.2.1', probeProtocol: null, probePort: null, inventoryDeviceId: entry.id
+    });
+    await service.syncStatusesFromProbe();
+    expect(service.devices().find((device) => device.inventoryDeviceId === entry.id)?.name).toBe('Renamed');
+    expect(service.devices().find((device) => device.inventoryDeviceId === entry.id)?.ip).toBe('192.0.2.1');
+    networkApiSpy.getDevices.and.returnValue(of({ ...snapshot, state: 'ready' }));
+    await service.syncStatusesFromProbe();
+    expect(service.devices().find((device) => device.inventoryDeviceId === entry.id)?.ip).toBe('192.0.2.2');
   });
 });

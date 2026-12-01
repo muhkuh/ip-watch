@@ -139,15 +139,20 @@ export class DeviceStoreService {
       if (tracked.some((device) => device.inventoryDeviceId)) {
         try {
           const inventory = await firstValueFrom(this.networkApi.getInventoryDevices());
+          const snapshot = await firstValueFrom(this.networkApi.getDevices()).catch(() => null);
           const current = this.devicesState();
           const updated = current.map((device) => {
             const entry = inventory.find((item) => item.id === device.inventoryDeviceId);
             if (!entry) return device;
             const addresses = entry.addresses.filter((address) => !address.includes(':'));
-            if (addresses.length !== 1 || current.some((other) => other.id !== device.id && other.ip === addresses[0]) ||
-                inventory.some((other) => other.id !== entry.id && other.addresses.includes(addresses[0]))) return device;
             const name = entry.localName || entry.routerName;
-            return { ...device, ip: addresses[0], name: name || device.name };
+            const currentObservation = snapshot?.state === 'ready' && !snapshot.partial
+              && snapshot.observedAt !== null && snapshot.observedAt === entry.observedAt;
+            const usableAddress = (entry.manual && !entry.observedAt || currentObservation)
+              && addresses.length === 1
+              && !current.some((other) => other.id !== device.id && other.ip === addresses[0])
+              && !inventory.some((other) => other.id !== entry.id && other.addresses.includes(addresses[0]));
+            return { ...device, ip: usableAddress ? addresses[0] : device.ip, name: name || device.name };
           });
           await Promise.all(updated.map((device) => this.putDevice(device)));
           this.devicesState.set(updated);
