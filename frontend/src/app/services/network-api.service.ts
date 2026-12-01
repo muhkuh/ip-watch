@@ -96,8 +96,8 @@ export class NetworkApiService {
     return this.request('GET', `/api/v1/devices/assignments/${encodeURIComponent(kind)}/${encodeURIComponent(target)}`);
   }
 
-  saveAssignments(kind: string, target: string, deviceIds: string[]): Observable<DeviceAssignment[]> {
-    return this.request('PUT', `/api/v1/devices/assignments/${encodeURIComponent(kind)}/${encodeURIComponent(target)}`, { deviceIds });
+  saveAssignments(kind: string, target: string, deviceIds: string[], expectedDeviceIds: string[]): Observable<DeviceAssignment[]> {
+    return this.request('PUT', `/api/v1/devices/assignments/${encodeURIComponent(kind)}/${encodeURIComponent(target)}`, { deviceIds, expectedDeviceIds });
   }
 
   getPatchPanel(): Observable<PatchPanel> {

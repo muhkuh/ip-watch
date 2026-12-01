@@ -43,21 +43,21 @@
               @if (port.notes) { <p class="mt-2 whitespace-pre-wrap break-words text-sm text-muted">{{ port.notes }}</p> }
               <button type="button" (click)="edit(port)" [disabled]="busy() || !!draft()" class="inventory-button mt-2">{{ text.edit }}</button>
               <div class="mt-2 flex flex-wrap gap-2">
-                <button type="button" (click)="editAssignments(port, 'patch')" class="inventory-button">
+                <button type="button" (click)="editAssignments(port, 'patch')" [disabled]="assignmentBusy()" class="inventory-button">
                   {{ locale === 'de' ? 'Patch-Geräte' : 'Patch devices' }}
                 </button>
                 @if (port.switchPort !== null) {
-                  <button type="button" (click)="editAssignments(port, 'switch')" class="inventory-button">
+                  <button type="button" (click)="editAssignments(port, 'switch')" [disabled]="assignmentBusy()" class="inventory-button">
                     {{ locale === 'de' ? 'Switch-Geräte' : 'Switch devices' }}
                   </button>
                 }
                 @if (port.room && port.outlet) {
-                  <button type="button" (click)="editAssignments(port, 'outlet')" class="inventory-button">
+                  <button type="button" (click)="editAssignments(port, 'outlet')" [disabled]="assignmentBusy()" class="inventory-button">
                     {{ locale === 'de' ? 'Dosen-Geräte' : 'Outlet devices' }}
                   </button>
                 }
                 @if (port.room) {
-                  <button type="button" (click)="editAssignments(port, 'room')" class="inventory-button">
+                  <button type="button" (click)="editAssignments(port, 'room')" [disabled]="assignmentBusy()" class="inventory-button">
                     {{ locale === 'de' ? 'Raumgeräte' : 'Room devices' }}
                   </button>
                 }
@@ -67,8 +67,8 @@
                 <app-device-selector [devices]="devices()" [selected]="assigned()" [locale]="locale"
                   [selectorId]="'patch-device-search-' + port.position" (selectedChange)="assigned.set($event)" />
                 <div class="mt-2 flex gap-2">
-                  <button type="button" class="inventory-button" (click)="saveAssignments()">{{ text.save }}</button>
-                  <button type="button" class="inventory-button" (click)="assignmentPosition.set(null)">{{ text.cancel }}</button>
+                  <button type="button" class="inventory-button" [disabled]="assignmentBusy()" (click)="saveAssignments()">{{ text.save }}</button>
+                  <button type="button" class="inventory-button" [disabled]="assignmentBusy()" (click)="assignmentPosition.set(null)">{{ text.cancel }}</button>
                 </div>
               }
             }

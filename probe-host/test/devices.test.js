@@ -62,6 +62,22 @@ test('upgrades a version 1 inventory without changing the existing mapping', { s
   store.close();
 });
 
+test('rejects concurrent assignment edits across database handles', { skip: !supported }, (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ip-watch-assignments-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'inventory.sqlite');
+  const first = openInventory(path);
+  const second = openInventory(path);
+  const device = first.createDevice({ name: 'Manual', address: '' });
+  assert.deepEqual(first.assignments('patch', '1'), []);
+  second.setAssignments('patch', '1', [device.id], []);
+  assert.throws(() => first.setAssignments('patch', '1', [], []), { status: 409, code: 'REVISION_CONFLICT' });
+  assert.deepEqual(first.assignments('patch', '1').map((entry) => ({ ...entry })), [{ deviceId: device.id, source: 'manual' }]);
+  first.setAssignments('patch', '1', [], [device.id]);
+  first.close();
+  second.close();
+});
+
 test('device API authenticates and validates assignment writes', { skip: !supported }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'ip-watch-devices-api-'));
   const store = openInventory(join(dir, 'inventory.sqlite'));
@@ -82,7 +98,8 @@ test('device API authenticates and validates assignment writes', { skip: !suppor
   assert.equal(created.status, 201);
   const device = (await created.json()).data;
   const mapping = `${url}/assignments/patch/1`;
-  assert.equal((await fetch(mapping, { method: 'PUT', headers, body: JSON.stringify({ deviceIds: [device.id] }) })).status, 200);
+  assert.equal((await fetch(mapping, { method: 'PUT', headers, body: JSON.stringify({ deviceIds: [device.id], expectedDeviceIds: [] }) })).status, 200);
+  assert.equal((await fetch(mapping, { method: 'PUT', headers, body: JSON.stringify({ deviceIds: [], expectedDeviceIds: [] }) })).status, 409);
   assert.equal((await fetch(mapping, { method: 'PUT', headers, body: JSON.stringify({ deviceIds: ['invalid'] }) })).status, 422);
   assert.deepEqual((await (await fetch(mapping, { headers })).json()).data, [{ deviceId: device.id, source: 'manual' }]);
 });

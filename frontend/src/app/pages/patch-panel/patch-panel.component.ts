@@ -65,9 +65,11 @@ export class PatchPanelComponent implements OnInit {
   protected readonly feedback = signal('');
   protected readonly devices = signal<InventoryDevice[]>([]);
   protected readonly assigned = signal<string[]>([]);
+  private readonly originalAssignments = signal<string[]>([]);
   protected readonly assignmentPosition = signal<number | null>(null);
   protected readonly assignmentKind = signal<'patch' | 'switch' | 'outlet' | 'room'>('patch');
   protected readonly assignmentTarget = signal('');
+  protected readonly assignmentBusy = signal(false);
   protected readonly locale = safeGetItem('ip-watch-locale-v1') === 'de' ? 'de' : 'en';
 
   ngOnInit(): void {
@@ -88,6 +90,8 @@ export class PatchPanelComponent implements OnInit {
   }
 
   protected async editAssignments(port: PatchPort, kind: 'patch' | 'switch' | 'outlet' | 'room'): Promise<void> {
+    if (this.assignmentBusy()) return;
+    this.assignmentBusy.set(true);
     const target = kind === 'patch' ? String(port.position)
       : kind === 'switch' ? String(port.switchPort)
       : kind === 'outlet' ? JSON.stringify([port.room, port.outlet]) : port.room;
@@ -97,24 +101,32 @@ export class PatchPanelComponent implements OnInit {
         firstValueFrom(this.api.getAssignments(kind, target))
       ]);
       this.devices.set(devices);
-      this.assigned.set(assignments.filter((entry) => entry.source === 'manual').map((entry) => entry.deviceId));
+      const manualIds = assignments.filter((entry) => entry.source === 'manual').map((entry) => entry.deviceId);
+      this.assigned.set(manualIds);
+      this.originalAssignments.set(manualIds);
       this.assignmentPosition.set(port.position);
       this.assignmentKind.set(kind);
       this.assignmentTarget.set(target);
     } catch {
       this.feedback.set(this.text.INVENTORY_UNAVAILABLE);
+    } finally {
+      this.assignmentBusy.set(false);
     }
   }
 
   protected async saveAssignments(): Promise<void> {
     const position = this.assignmentPosition();
-    if (position === null) return;
+    if (position === null || this.assignmentBusy()) return;
+    this.assignmentBusy.set(true);
     try {
-      await firstValueFrom(this.api.saveAssignments(this.assignmentKind(), this.assignmentTarget(), this.assigned()));
+      await firstValueFrom(this.api.saveAssignments(this.assignmentKind(), this.assignmentTarget(), this.assigned(), this.originalAssignments()));
       this.assignmentPosition.set(null);
       this.feedback.set(this.text.saved);
-    } catch {
-      this.feedback.set(this.text.INVENTORY_UNAVAILABLE);
+    } catch (error) {
+      this.feedback.set(error instanceof HttpErrorResponse && error.status === 409
+        ? this.text.REVISION_CONFLICT : this.text.INVENTORY_UNAVAILABLE);
+    } finally {
+      this.assignmentBusy.set(false);
     }
   }
 

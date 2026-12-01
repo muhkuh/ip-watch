@@ -12,7 +12,7 @@ function createDeviceRouter(store, apiToken) {
   router.put('/:id/name', json, (req, res) => res.json({ data: store.setDeviceName(req.params.id, req.body) }));
   router.get('/assignments/:kind/:target', (req, res) => res.json({ data: store.assignments(req.params.kind, req.params.target) }));
   router.put('/assignments/:kind/:target', json, (req, res) => res.json({
-    data: store.setAssignments(req.params.kind, req.params.target, req.body?.deviceIds)
+    data: store.setAssignments(req.params.kind, req.params.target, req.body?.deviceIds, req.body?.expectedDeviceIds)
   }));
   router.use((_req, res) => res.locals.fail(404, 'NOT_FOUND', 'Device endpoint not found.'));
   router.use((error, _req, res, _next) => {

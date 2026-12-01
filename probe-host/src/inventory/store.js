@@ -206,11 +206,21 @@ function openInventory(path) {
         return db.prepare('SELECT device_id AS deviceId, source FROM device_assignment WHERE kind = ? AND target = ?')
           .all(kind, target);
       },
-      setAssignments(kind, target, ids) {
+      setAssignments(kind, target, ids, expectedIds) {
         if (!['patch', 'switch', 'outlet', 'room'].includes(kind) || typeof target !== 'string' ||
             !target.trim() || target.length > 160 || !Array.isArray(ids) || ids.length > 256 ||
-            ids.some((id) => typeof id !== 'string') || new Set(ids).size !== ids.length) throw invalid();
+            ids.some((id) => typeof id !== 'string') || new Set(ids).size !== ids.length ||
+            (expectedIds !== undefined && (!Array.isArray(expectedIds) || expectedIds.length > 256 ||
+              expectedIds.some((id) => typeof id !== 'string') || new Set(expectedIds).size !== expectedIds.length))) throw invalid();
         return transact('BEGIN IMMEDIATE', () => {
+          if (expectedIds !== undefined) {
+            const current = db.prepare("SELECT device_id FROM device_assignment WHERE kind = ? AND target = ? AND source = 'manual'")
+              .all(kind, target).map((row) => row.device_id);
+            const expected = new Set(expectedIds);
+            if (current.length !== expected.size || current.some((id) => !expected.has(id))) {
+              throw inventoryError(409, 'REVISION_CONFLICT', 'Reload the device assignments before saving.');
+            }
+          }
           const exists = db.prepare('SELECT 1 FROM device_inventory WHERE id = ?');
           if (ids.some((id) => !exists.get(id))) throw invalid();
           db.prepare("DELETE FROM device_assignment WHERE kind = ? AND target = ? AND source = 'manual'").run(kind, target);
