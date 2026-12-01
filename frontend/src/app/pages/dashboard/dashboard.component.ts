@@ -390,7 +390,18 @@ export class DashboardComponent implements OnDestroy {
     this.discoveryError.set(false);
     this.networkApi.getInventoryDevices().subscribe({
       next: (devices) => this.discoveredHosts.set(devices),
-      error: () => this.discoveryError.set(true)
+      error: () => {
+        this.networkApi.getDevices().subscribe({
+          next: (snapshot) => {
+            this.discoveredHosts.set((snapshot.hosts ?? []).map((host, index) => ({
+              id: `snapshot:${index}`, macAddress: host.macAddress, routerName: host.hostname, localName: null,
+              addresses: host.addresses, reportedActive: host.reportedActive, observedAt: snapshot.observedAt, manual: false
+            })));
+            this.discoveryError.set(snapshot.hosts === null);
+          },
+          error: () => this.discoveryError.set(true)
+        });
+      }
     });
   }
 
@@ -407,8 +418,10 @@ export class DashboardComponent implements OnDestroy {
       ...current,
       ip: addresses.length === 1 ? addresses[0] : current.ip,
       fritzMac: host.macAddress,
-      inventoryDeviceId: host.id,
-      name: host.localName || host.routerName || current.name
+      inventoryDeviceId: host.id.startsWith('snapshot:') ? null : host.id,
+      name: host.id.startsWith('snapshot:')
+        ? (host.localName || host.routerName || current.name).slice(0, 40)
+        : host.localName || host.routerName || current.name
     }));
   }
 
