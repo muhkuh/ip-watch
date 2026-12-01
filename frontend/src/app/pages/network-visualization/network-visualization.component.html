@@ -1,0 +1,234 @@
+<main class="nv-page scroll-area">
+  <div class="nv-shell">
+    <header class="nv-header">
+      <a routerLink="/network" class="nv-back"><span aria-hidden="true">←</span> {{ text.network }}</a>
+      <div class="nv-heading">
+        <h1>{{ isTopology ? text.topology : text.wiring }}</h1>
+        <span class="nv-demo"><strong>DEMO</strong><span>{{ text.demo }}</span></span>
+      </div>
+      <nav class="nv-tabs" [attr.aria-label]="text.view">
+        <a routerLink="/network/demo/topology" routerLinkActive="current" ariaCurrentWhenActive="page">{{ text.topology }}</a>
+        <a routerLink="/network/demo/wiring" routerLinkActive="current" ariaCurrentWhenActive="page">{{ text.wiring }}</a>
+      </nav>
+    </header>
+
+    <div class="nv-workspace">
+      <section class="nv-diagram" [attr.aria-label]="text.canvas">
+        <div class="nv-toolbar">
+          <div class="nv-tools">
+            <button type="button" class="nv-icon" (click)="changeZoom(-0.15)" [attr.aria-label]="text.zoomOut" [title]="text.zoomOut">−</button>
+            <output class="nv-zoom">{{ zoom() }}%</output>
+            <button type="button" class="nv-icon" (click)="changeZoom(0.15)" [attr.aria-label]="text.zoomIn" [title]="text.zoomIn">+</button>
+            <button type="button" (click)="fit()">{{ text.fit }}</button>
+            @if (isTopology) {
+              <button type="button" (click)="resetLayout()">{{ text.reset }}</button>
+            }
+          </div>
+          <div class="nv-profile">
+            <label for="nv-profile">{{ text.switchProfile }}</label>
+            <select id="nv-profile" [ngModel]="size().toString()" (ngModelChange)="changeSize($event)">
+              <option value="16">{{ text.planned }}</option>
+              <option value="8">{{ text.current }}</option>
+            </select>
+          </div>
+        </div>
+
+        <div #viewport class="nv-canvas" tabindex="0" [attr.aria-label]="text.canvas" aria-describedby="nv-pan-help" (keydown)="moveViewport($event)">
+          <f-flow fDraggable [fDropToGroup]="false" [fCreateConnectionTrigger]="disableCableDrag"
+            [fReassignConnectionTrigger]="disableCableDrag" [fConnectionWaypointsTrigger]="disableCableDrag"
+            (fNodesRendered)="initViewport()" (fMoveNodes)="moveNodes($event)">
+            <f-canvas fZoom [fZoomMinimum]="minZoom" [fZoomMaximum]="maxZoom" (fCanvasChange)="updateZoom($event)">
+              @for (room of rooms; track room.index) {
+                <div fGroup class="nv-room" [fGroupId]="'room-' + room.index"
+                  [fGroupPosition]="room.position" [fGroupSize]="roomSize"
+                  [fGroupDraggingDisabled]="true" [fGroupSelectionDisabled]="true">
+                  {{ room.label }}
+                </div>
+              }
+
+              @for (link of links(); track link.id) {
+                <f-connection [fConnectionId]="link.id" [fSourceId]="link.fromAnchor" [fTargetId]="link.toAnchor"
+                  fType="segment" fSourceSide="bottom" fTargetSide="top" [fRadius]="0" [fOffset]="8"
+                  [fReassignDisabled]="true" [class.nv-wireless]="link.type === 'WLAN'"
+                  [class.nv-highlight]="path().has(link.id)" [class.nv-muted-edge]="path().size && !path().has(link.id)"
+                  [attr.data-status]="link.status" [attr.data-link]="link.id" (click)="select(link.id)">
+                  @if (edgeWaypoints().get(link.id); as waypoints) {
+                    <f-connection-waypoints [waypoints]="waypoints" [visibility]="false" />
+                  }
+                  @if (link.type === 'WLAN' || link.id === 'uplink') {
+                    <button fConnectionContent [position]="link.id === 'uplink' ? 0.28 : 0.55" [offset]="-9" type="button" class="nv-link-label"
+                      [attr.aria-label]="link.label" (click)="select(link.id)">{{ link.id === 'uplink' ? link.label : link.type }}</button>
+                  }
+                </f-connection>
+              }
+
+              @for (device of devices(); track device.id) {
+                <div fNode class="nv-device" [attr.data-kind]="device.kind" [attr.data-device]="device.id"
+                  [fNodeId]="device.id" [fNodePosition]="devicePositions().get(device.id)!"
+                  [fNodeDraggingDisabled]="!isTopology" [fNodeSelectionDisabled]="true"
+                  [class.nv-node-selected]="selectedId() === device.id">
+                  @if (device.ports; as ports) {
+                    <div class="nv-hardware-header" fDragHandle>
+                      <button type="button" [attr.aria-pressed]="selectedId() === device.id" (click)="select(device.id)">{{ device.label }}</button>
+                      <span>{{ device.detail }}</span>
+                    </div>
+                    <div class="nv-ports" [style.grid-template-columns]="'repeat(' + ports.length + ', minmax(0, 1fr))'">
+                      @for (port of ports; track port.id) {
+                        <div class="nv-port-cell">
+                          @if (port.anchor !== 'bottom') {
+                            <span class="nv-anchor nv-port-in" fConnector fConnectorType="target" [fConnectorId]="port.id + '-in'" aria-hidden="true"></span>
+                          }
+                          <button type="button" class="nv-port" [attr.data-port]="port.id" [attr.data-status]="port.status"
+                            [class.nv-port-highlight]="path().has(port.id)" [attr.aria-pressed]="selectedId() === port.id"
+                            [attr.aria-label]="port.label + ' · ' + statuses[port.status]" [title]="port.label + ' · ' + statuses[port.status]"
+                            (click)="select(port.id)">
+                            <span class="nv-jack" aria-hidden="true"></span><span>{{ port.number }}</span>
+                          </button>
+                          @if (port.anchor !== 'top') {
+                            <span class="nv-anchor nv-port-out" fConnector fConnectorType="source" [fConnectorId]="port.id + '-out'" aria-hidden="true"></span>
+                          }
+                        </div>
+                      }
+                    </div>
+                  } @else {
+                    @if (device.kind !== 'router' && device.kind !== 'unknown') {
+                      <span class="nv-anchor nv-node-in" fConnector fConnectorType="target" [fConnectorId]="device.id + '-in'" aria-hidden="true"></span>
+                    }
+                    <button type="button" class="nv-device-button" fDragHandle [attr.aria-pressed]="selectedId() === device.id"
+                      (click)="select(device.id)">
+                      <span>{{ device.label }}</span>
+                      @if (device.kind !== 'outlet') {
+                        <small>{{ device.detail }}</small>
+                      }
+                    </button>
+                    @if (device.kind !== 'client' && device.kind !== 'unknown') {
+                      <span class="nv-anchor nv-node-out" fConnector fConnectorType="source" [fConnectorId]="device.id + '-out'" aria-hidden="true"></span>
+                    }
+                  }
+                </div>
+              }
+            </f-canvas>
+          </f-flow>
+        </div>
+
+        <footer class="nv-diagram-footer">
+          <ul class="nv-legend">
+            @if (isTopology) {
+              <li><i class="nv-line-key"></i>{{ text.wired }}</li>
+              <li><i class="nv-line-key nv-dashed"></i>{{ text.wireless }}</li>
+            }
+            @for (status of legend; track status) {
+              <li><i class="nv-key" [attr.data-status]="status"></i>{{ statuses[status] }}</li>
+            }
+          </ul>
+          <p id="nv-pan-help">{{ text.panHelp }}</p>
+        </footer>
+      </section>
+
+      <aside class="nv-inspector">
+        @if (isTopology) {
+          <div class="nv-filter">
+            <label for="nv-client-filter">{{ text.filter }}</label>
+            <div class="nv-filter-input">
+              <input #query id="nv-client-filter" type="search" [placeholder]="text.filterPlaceholder" [value]="filter()" (input)="setFilter(query.value)">
+              <button type="button" (click)="toggleClients()" [attr.aria-pressed]="collapsed()"
+                [attr.aria-label]="collapsed() ? text.showClients : text.hideClients" [title]="collapsed() ? text.showClients : text.hideClients">
+                {{ collapsed() ? '+' : '−' }}
+              </button>
+            </div>
+          </div>
+        }
+        <section class="nv-inspection" aria-labelledby="nv-inspect-title">
+          <h2 id="nv-inspect-title">{{ text.inspect }}</h2>
+          <select [ngModel]="selectedId()" [attr.aria-label]="text.pick" (ngModelChange)="select($event)">
+            <option value="">{{ text.pick }}</option>
+            <optgroup [label]="text.devices">
+              @for (device of devices(); track device.id) {
+                <option [value]="device.id">{{ device.label }}</option>
+              }
+            </optgroup>
+            <optgroup [label]="text.ports">
+              @for (port of ports(); track port.id) {
+                <option [value]="port.id">{{ port.label }}</option>
+              }
+            </optgroup>
+            <optgroup [label]="text.cables">
+              @for (link of links(); track link.id) {
+                <option [value]="link.id">{{ link.label }}</option>
+              }
+            </optgroup>
+          </select>
+
+          <div class="nv-selection" aria-live="polite">
+            @if (selected(); as item) {
+              <h3>{{ item.label }}</h3>
+              <p>{{ item.detail }}</p>
+              <dl>
+                <dt>{{ text.status }}</dt><dd><i class="nv-key" [attr.data-status]="item.status"></i>{{ statuses[item.status] }}</dd>
+                <dt>{{ text.source }}</dt><dd>{{ sources[item.source] }}</dd>
+                @if (item.source === 'observed') {
+                  <dt>{{ text.timestamp }}</dt><dd><time [attr.datetime]="fixtureTime">{{ fixtureTime }}</time></dd>
+                }
+                @if (item.type) {
+                  <dt>{{ text.linkType }}</dt><dd>{{ item.type }}</dd>
+                }
+                @if (item.ip) { <dt>IP</dt><dd>{{ item.ip }}</dd> }
+                @if (item.mac) { <dt>MAC</dt><dd>{{ item.mac }}</dd> }
+              </dl>
+            } @else {
+              <p>{{ text.empty }}</p>
+            }
+          </div>
+
+          @if (isTopology && selectedDevice()) {
+            <div class="nv-nudge" role="group" [attr.aria-label]="text.deviceMove">
+              <button type="button" (click)="nudgeDevice(-16, 0)" [attr.aria-label]="text.left">←</button>
+              <button type="button" (click)="nudgeDevice(0, -16)" [attr.aria-label]="text.up">↑</button>
+              <button type="button" (click)="nudgeDevice(0, 16)" [attr.aria-label]="text.down">↓</button>
+              <button type="button" (click)="nudgeDevice(16, 0)" [attr.aria-label]="text.right">→</button>
+            </div>
+          }
+        </section>
+
+        @if (!isTopology) {
+          <form class="nv-mapping" (ngSubmit)="saveMapping()" aria-labelledby="nv-mapping-title">
+            <h2 id="nv-mapping-title">{{ text.edit }}</h2>
+            <div>
+              <label for="nv-patch-port">{{ text.patchPort }}</label>
+              <select id="nv-patch-port" name="patchPort" [ngModel]="draft().position.toString()" (ngModelChange)="choosePatch($event)">
+                @for (position of patchPositions(); track position) {
+                  <option [value]="position">{{ position }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label for="nv-switch-port">{{ text.switchPort }}</label>
+              <select id="nv-switch-port" name="switchPort" [ngModel]="draft().switchPort?.toString() ?? ''"
+                (ngModelChange)="updateDraft('switchPort', $event)">
+                <option value="">{{ text.none }}</option>
+                @for (port of switchOptions(); track port) { <option [value]="port">{{ port }}</option> }
+              </select>
+            </div>
+            <div>
+              <label for="nv-outlet">{{ text.outlet }}</label>
+              <select id="nv-outlet" name="outlet" [ngModel]="draft().outlet?.toString() ?? ''"
+                (ngModelChange)="updateDraft('outlet', $event)">
+                <option value="">{{ text.none }}</option>
+                @for (option of outlets; track option.number) { <option [value]="option.number">{{ option.label }}</option> }
+              </select>
+            </div>
+            <button type="submit">{{ text.save }}</button>
+            @if (feedback(); as message) {
+              <p role="status" [class.nv-error]="message !== 'saved'">{{ text[message] }}</p>
+            }
+          </form>
+
+          <section class="nv-telemetry" aria-labelledby="nv-telemetry-title">
+            <h2 id="nv-telemetry-title">{{ text.telemetry }}</h2>
+            <p>{{ text.unavailable }}. {{ text.panelTelemetry }}</p>
+          </section>
+        }
+      </aside>
+    </div>
+  </div>
+</main>

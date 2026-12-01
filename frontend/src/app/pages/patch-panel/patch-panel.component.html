@@ -42,6 +42,35 @@
               <p class="text-sm text-muted">{{ port.switchPort === null ? text.unpatched : text.switchPort + ' ' + port.switchPort }} · {{ text.link }}</p>
               @if (port.notes) { <p class="mt-2 whitespace-pre-wrap break-words text-sm text-muted">{{ port.notes }}</p> }
               <button type="button" (click)="edit(port)" [disabled]="busy() || !!draft()" class="inventory-button mt-2">{{ text.edit }}</button>
+              <div class="mt-2 flex flex-wrap gap-2">
+                <button type="button" (click)="editAssignments(port, 'patch')" class="inventory-button">
+                  {{ locale === 'de' ? 'Patch-Geräte' : 'Patch devices' }}
+                </button>
+                @if (port.switchPort !== null) {
+                  <button type="button" (click)="editAssignments(port, 'switch')" class="inventory-button">
+                    {{ locale === 'de' ? 'Switch-Geräte' : 'Switch devices' }}
+                  </button>
+                }
+                @if (port.room && port.outlet) {
+                  <button type="button" (click)="editAssignments(port, 'outlet')" class="inventory-button">
+                    {{ locale === 'de' ? 'Dosen-Geräte' : 'Outlet devices' }}
+                  </button>
+                }
+                @if (port.room) {
+                  <button type="button" (click)="editAssignments(port, 'room')" class="inventory-button">
+                    {{ locale === 'de' ? 'Raumgeräte' : 'Room devices' }}
+                  </button>
+                }
+              </div>
+              @if (assignmentPosition() === port.position) {
+                <p class="mt-2 text-sm text-muted">{{ locale === 'de' ? 'Manuelle Zuordnung' : 'Manual assignment' }} · {{ assignmentKind() }}</p>
+                <app-device-selector [devices]="devices()" [selected]="assigned()" [locale]="locale"
+                  [selectorId]="'patch-device-search-' + port.position" (selectedChange)="assigned.set($event)" />
+                <div class="mt-2 flex gap-2">
+                  <button type="button" class="inventory-button" (click)="saveAssignments()">{{ text.save }}</button>
+                  <button type="button" class="inventory-button" (click)="assignmentPosition.set(null)">{{ text.cancel }}</button>
+                </div>
+              }
             }
           </li>
         }

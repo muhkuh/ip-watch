@@ -13,6 +13,7 @@ const { openInventory } = require('./inventory/store');
 const { openDiagnostics } = require('./diagnostics/store');
 const { createMonitor } = require('./diagnostics/monitor');
 const { createDiagnosticsRouter } = require('./routes/diagnostics');
+const { createDeviceRouter } = require('./routes/devices');
 
 const execFileAsync = promisify(execFile);
 
@@ -206,6 +207,7 @@ async function main() {
     try {
       if (!CONFIG.apiToken) throw new Error('Missing API token.');
       store = openInventory(process.env.INVENTORY_DB_PATH);
+      fritz.onSnapshot((snapshot) => store.synchronizeDevices(snapshot));
       try {
         diagnostics = openDiagnostics(process.env.INVENTORY_DB_PATH);
         monitor = createMonitor(diagnostics, fritz, pingIp, process.env.FRITZ_URL);
@@ -221,6 +223,7 @@ async function main() {
   app.use('/api/v1/network', createNetworkRouter(fritz, CONFIG.apiToken));
   app.use('/api/v1/diagnostics', createDiagnosticsRouter(diagnostics, fritz, CONFIG.apiToken));
   app.use('/api/v1/patch-panels', createPatchPanelRouter({ store, errorCode }, CONFIG.apiToken));
+  app.use('/api/v1/devices', createDeviceRouter(store, CONFIG.apiToken));
 
   app.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');

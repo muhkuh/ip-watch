@@ -11,6 +11,22 @@ export interface DiscoveredHost {
   reportedActive: boolean | null;
 }
 
+export interface InventoryDevice {
+  id: string;
+  macAddress: string | null;
+  routerName: string | null;
+  localName: string | null;
+  addresses: string[];
+  reportedActive: boolean | null;
+  observedAt: string | null;
+  manual: boolean;
+}
+
+export interface DeviceAssignment {
+  deviceId: string;
+  source: 'manual' | 'observed' | 'inferred';
+}
+
 export interface NetworkSnapshot {
   source: 'fritz-tr064';
   state: 'disabled' | 'configuration_error' | 'pending' | 'ready' | 'partial' | 'stale' | 'unavailable';
@@ -64,6 +80,26 @@ export class NetworkApiService {
     return this.request<NetworkSnapshot>('GET', '/api/v1/network/devices');
   }
 
+  getInventoryDevices(): Observable<InventoryDevice[]> {
+    return this.request('GET', '/api/v1/devices');
+  }
+
+  createInventoryDevice(name: string, address: string, macAddress: string): Observable<InventoryDevice> {
+    return this.request('POST', '/api/v1/devices', { name, address, macAddress });
+  }
+
+  setInventoryDeviceName(id: string, localName: string | null): Observable<InventoryDevice> {
+    return this.request('PUT', `/api/v1/devices/${encodeURIComponent(id)}/name`, { localName });
+  }
+
+  getAssignments(kind: string, target: string): Observable<DeviceAssignment[]> {
+    return this.request('GET', `/api/v1/devices/assignments/${encodeURIComponent(kind)}/${encodeURIComponent(target)}`);
+  }
+
+  saveAssignments(kind: string, target: string, deviceIds: string[]): Observable<DeviceAssignment[]> {
+    return this.request('PUT', `/api/v1/devices/assignments/${encodeURIComponent(kind)}/${encodeURIComponent(target)}`, { deviceIds });
+  }
+
   getPatchPanel(): Observable<PatchPanel> {
     return this.request<PatchPanel>('GET', `${PANEL_URL}/ports`);
   }
@@ -108,7 +144,7 @@ export class NetworkApiService {
     return this.request('PUT', `${PANEL_URL}/import`, { revision, document });
   }
 
-  private request<T>(method: 'GET' | 'PUT' | 'DELETE', url: string, body?: unknown): Observable<T> {
+  private request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, body?: unknown): Observable<T> {
     const token = this.config.probeApiToken().trim();
     const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
     return this.http.request<{ data: T }>(method, url, { headers, body }).pipe(

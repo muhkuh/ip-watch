@@ -73,6 +73,7 @@ export class DeviceStoreService {
       probeProtocol: normalized.probeProtocol,
       probePort: normalized.probePort,
       fritzMac: normalized.fritzMac ?? null,
+      inventoryDeviceId: normalized.inventoryDeviceId ?? null,
       statusSource: 'UNKNOWN',
       isReachable: false,
       lastCheckedAt: new Date().toISOString(),
@@ -101,7 +102,8 @@ export class DeviceStoreService {
       ip: normalized.ip,
       probeProtocol: normalized.probeProtocol,
       probePort: normalized.probePort,
-      fritzMac: normalized.fritzMac ?? null
+      fritzMac: normalized.fritzMac ?? null,
+      inventoryDeviceId: normalized.inventoryDeviceId ?? null
     };
 
     await this.putDevice(updatedDevice);
@@ -134,13 +136,32 @@ export class DeviceStoreService {
     this.setProbeConnectionPending();
     try {
       const tracked = this.devicesState();
-      if (tracked.some((device) => device.fritzMac)) {
+      if (tracked.some((device) => device.inventoryDeviceId)) {
+        try {
+          const inventory = await firstValueFrom(this.networkApi.getInventoryDevices());
+          const current = this.devicesState();
+          const updated = current.map((device) => {
+            const entry = inventory.find((item) => item.id === device.inventoryDeviceId);
+            if (!entry) return device;
+            const addresses = entry.addresses.filter((address) => !address.includes(':'));
+            if (addresses.length !== 1 || current.some((other) => other.id !== device.id && other.ip === addresses[0]) ||
+                inventory.some((other) => other.id !== entry.id && other.addresses.includes(addresses[0]))) return device;
+            const name = entry.localName || entry.routerName;
+            return { ...device, ip: addresses[0], name: name || device.name };
+          });
+          await Promise.all(updated.map((device) => this.putDevice(device)));
+          this.devicesState.set(updated);
+        } catch {
+          // Keep the last known tracked device settings.
+        }
+      }
+      if (tracked.some((device) => device.fritzMac && !device.inventoryDeviceId)) {
         try {
           const snapshot = await firstValueFrom(this.networkApi.getDevices());
           if (snapshot.state === 'ready' && snapshot.hosts) {
             const current = this.devicesState();
             const updated = current.map((device) => {
-              if (!device.fritzMac) return device;
+              if (!device.fritzMac || device.inventoryDeviceId) return device;
               const matches = snapshot.hosts!.filter((host) => host.macAddress === device.fritzMac);
               const addresses = matches.length === 1 ? matches[0].addresses.filter((address) => !address.includes(':')) : [];
               if (addresses.length !== 1 || addresses[0] === device.ip ||
@@ -156,7 +177,7 @@ export class DeviceStoreService {
         }
       }
       const statusRequest = this.devicesState().map((device) => ({
-        name: device.name,
+        name: device.name.length < 2 ? `${device.name}.` : device.name.slice(0, 40),
         type: device.type,
         ip: device.ip,
         probeProtocol: device.probeProtocol,
@@ -421,7 +442,9 @@ export class DeviceStoreService {
     const normalizedProbeProtocol = input.probeProtocol;
     const normalizedProbePort = input.probePort;
 
-    if (normalizedName.length < 2 || normalizedName.length > 40) {
+    if (input.inventoryDeviceId
+      ? normalizedName.length < 1 || normalizedName.length > 255
+      : normalizedName.length < 2 || normalizedName.length > 40) {
       throw new Error('Name must be between 2 and 40 characters.');
     }
 
@@ -451,7 +474,8 @@ export class DeviceStoreService {
       ip: normalizedIp,
       probeProtocol: normalizedProbeProtocol,
       probePort: normalizedProbePort,
-      fritzMac: input.fritzMac ?? null
+      fritzMac: input.fritzMac ?? null,
+      inventoryDeviceId: input.inventoryDeviceId ?? null
     };
   }
 

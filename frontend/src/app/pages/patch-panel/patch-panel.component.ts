@@ -6,6 +6,8 @@ import { Observable, firstValueFrom } from 'rxjs';
 
 import { NetworkApiService, PatchPanel, PatchPort } from '../../services/network-api.service';
 import { safeGetItem } from '../../utils/storage';
+import { DeviceSelectorComponent } from '../../components/device-selector/device-selector.component';
+import { InventoryDevice } from '../../services/network-api.service';
 
 const TEXT = {
   en: {
@@ -35,10 +37,10 @@ const TEXT = {
 
 @Component({
   selector: 'app-patch-panel',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, DeviceSelectorComponent],
   templateUrl: './patch-panel.component.html',
   styles: `
-    .inventory-button, input:not([type='checkbox']), textarea {
+    .inventory-button, input:not([type='checkbox']):not([type='file']), textarea {
       border: 1px solid var(--card-border);
       border-radius: .375rem;
       min-height: var(--tap-min);
@@ -46,7 +48,7 @@ const TEXT = {
     }
     .inventory-button { font-size: .875rem; font-weight: 600; }
     .inventory-button:disabled { opacity: .5; }
-    input:not([type='checkbox']), textarea {
+    input:not([type='checkbox']):not([type='file']), textarea {
       display: block;
       background: var(--app-bg);
       margin-top: .25rem;
@@ -61,6 +63,12 @@ export class PatchPanelComponent implements OnInit {
   protected readonly draft = signal<PatchPort | null>(null);
   protected readonly busy = signal(false);
   protected readonly feedback = signal('');
+  protected readonly devices = signal<InventoryDevice[]>([]);
+  protected readonly assigned = signal<string[]>([]);
+  protected readonly assignmentPosition = signal<number | null>(null);
+  protected readonly assignmentKind = signal<'patch' | 'switch' | 'outlet' | 'room'>('patch');
+  protected readonly assignmentTarget = signal('');
+  protected readonly locale = safeGetItem('ip-watch-locale-v1') === 'de' ? 'de' : 'en';
 
   ngOnInit(): void {
     void this.reload();
@@ -77,6 +85,37 @@ export class PatchPanelComponent implements OnInit {
   protected edit(port: PatchPort): void {
     this.feedback.set('');
     this.draft.set({ ...port });
+  }
+
+  protected async editAssignments(port: PatchPort, kind: 'patch' | 'switch' | 'outlet' | 'room'): Promise<void> {
+    const target = kind === 'patch' ? String(port.position)
+      : kind === 'switch' ? String(port.switchPort)
+      : kind === 'outlet' ? JSON.stringify([port.room, port.outlet]) : port.room;
+    try {
+      const [devices, assignments] = await Promise.all([
+        firstValueFrom(this.api.getInventoryDevices()),
+        firstValueFrom(this.api.getAssignments(kind, target))
+      ]);
+      this.devices.set(devices);
+      this.assigned.set(assignments.filter((entry) => entry.source === 'manual').map((entry) => entry.deviceId));
+      this.assignmentPosition.set(port.position);
+      this.assignmentKind.set(kind);
+      this.assignmentTarget.set(target);
+    } catch {
+      this.feedback.set(this.text.INVENTORY_UNAVAILABLE);
+    }
+  }
+
+  protected async saveAssignments(): Promise<void> {
+    const position = this.assignmentPosition();
+    if (position === null) return;
+    try {
+      await firstValueFrom(this.api.saveAssignments(this.assignmentKind(), this.assignmentTarget(), this.assigned()));
+      this.assignmentPosition.set(null);
+      this.feedback.set(this.text.saved);
+    } catch {
+      this.feedback.set(this.text.INVENTORY_UNAVAILABLE);
+    }
   }
 
   protected async save(port: PatchPort): Promise<void> {

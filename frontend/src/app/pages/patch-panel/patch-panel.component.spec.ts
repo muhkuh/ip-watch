@@ -58,4 +58,19 @@ describe('PatchPanelComponent', () => {
     expect(element.querySelector('form')).toBeNull();
     expect(cards[11].textContent).toContain('Fixture outlet');
   }));
+
+  it('keeps the import file control hidden while the import button opens it', fakeAsync(() => {
+    fixture.detectChanges();
+    http.expectOne(PORTS_URL).flush({ data: PANEL });
+    tick();
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    const file = element.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(file.hidden).toBeTrue();
+    expect(getComputedStyle(file).display).toBe('none');
+    spyOn(file, 'click');
+    const button = file.previousElementSibling as HTMLButtonElement;
+    button.click();
+    expect(file.click).toHaveBeenCalled();
+  }));
 });

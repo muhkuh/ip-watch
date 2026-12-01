@@ -1,10 +1,10 @@
 # IP Watch — Home Network Monitoring Roadmap
 
-**Status:** Phases 1 and 2 implemented locally · Pi release candidate passed an emulated ARM64 smoke · 2026-11-27
+**Status:** Phases 1 and 2 implemented. Local visualization demo approved for development on 2026-12-01. Visual sign-off is pending.
 
 ## 1. Instructions for Codex
 
-Extend the existing IP Watch repository; do not replace it with a new application. Read `AGENTS.md` and its prescribed documentation sequence before editing. Follow existing conventions, preserve the mobile-first PWA and existing device monitoring. Maintainer documentation and comments must be in English. Place this active plan in `docs/plan/NETWORK_MONITORING_ROADMAP.md` (repository convention). Work in small, reviewable phases; present findings, scope, risks and acceptance criteria before implementation. Do not deploy, remove services, change router settings or perform destructive operations without explicit approval. Do not assume hardware capabilities or invent live data. Start with Phase 0 only.
+Extend the existing IP Watch repository; do not replace it with a new application. Read `AGENTS.md` and its prescribed documentation sequence before editing. Follow existing conventions, preserve the mobile-first PWA and existing device monitoring. Maintainer documentation and comments must be in English. Place this active plan in `docs/plan/NETWORK_MONITORING_ROADMAP.md` (repository convention). Work in small, reviewable phases; present findings, scope, risks and acceptance criteria before implementation. Do not deploy, remove services, change router settings or perform destructive operations without explicit approval. Do not assume hardware capabilities or invent live data. See section 16 for the current visualization deliverables and approval gate.
 
 ## 2. Discovery / current state
 
@@ -265,3 +265,19 @@ The owner subsequently staged RC3 and Node 24.22.3 under a separate directory on
 The owner approved the cutover and executed it through Pi Connect. The prior backend, web root, service configuration and Nginx configuration were backed up under `/var/backups/ip-watch/pre-phase2-rc3-20261127-090359`. The service now runs the RC3 backend with Node 24.22.3 under `/opt/ip-watch-runtime/node-v24.22.3`; the previous web root is retained at `/var/www/ip-watch-previous-phase2-rc3`. Health and service checks succeeded after the switch. The prior tracked IP addresses are obsolete according to the owner.
 
 The owner accepted HTTP for the current LAN browser access. The IP Watch bearer token is enabled, and the owner verified the router certificate fingerprint and configured TR-064 over HTTPS. The FRITZ! integration returned `ready`, advertised host and mesh list capabilities, and displayed 66 discovered devices in the browser. Mesh topology collection remains a later task. The owner enabled the SQLite patch panel and confirmed an edit survives a page reload and the test entry can be removed. A live service-restart persistence check, a recovery rehearsal and iPhone validation remain open. The file input is visibly displayed despite the intended hidden control and needs a frontend fix in a future release.
+
+## 16. Visualization addendum (2026-12-01)
+
+The [visualization specification](NETWORK_VISUALIZATION_SPEC.md) and its SVG references define the visual acceptance criteria. The initial prototype uses local demo fixtures and supports a planned sixteen-port and a current eight-port switch profile, each with a separate router uplink and the same twelve-position passive panel. The Pi appears with unknown placement. See the [demo architecture](../architecture.md#11-network-visualization-demo) for persistence boundaries.
+
+Foblex Flow 19.4.0 was selected for the demo. Its Angular components, port anchors and segmented links support both views with one dependency. The default layouts use explicit cable lanes to preserve the reference hierarchy. Edited mappings and manually moved nodes can produce tighter paths. The selected path is emphasized to keep its endpoints traceable. AntV X6 was the fallback for orthogonal routing. Cytoscape.js would have required extra DOM controls for the front panels.
+
+Local verification on Node 24.22.3 passed the production build, 17 Angular specs and 19 Probe Host tests. Chromium browser checks covered layout persistence and reset, selection, zoom, touch pan and pinch, the 8/16-port profiles, duplicate mapping validation, fixture isolation, and existing Network navigation. The initial bundle was 448 kB against the 500 kB warning budget. The separate visualization chunk was 416 kB raw and approximately 86 kB estimated transfer. Mobile verification used browser emulation.
+
+The next gate is owner review of browser screenshots for both views at 1440 × 900 and 390 × 844 and an interaction recording. Live binding, persistent inventory edits from the diagram, switch capability verification, and screenshot baselines follow the visual approval. A floor plan remains optional and requires an existing library and separate approval.
+
+## 17. Shared device inventory
+
+The FRITZ! host list supplies names, addresses, MAC addresses and a nullable activity flag. Polls can be partial or stale. Store independently identified devices across polls and restarts, preserve records absent from a snapshot, and update original names and addresses without overwriting local aliases or manual wiring. Match observations only using unique valid MAC addresses. Devices without a reliable identity require explicit user association rather than an IP-based automatic merge.
+
+Provide manual device creation and a reusable searchable selector for monitoring and every implemented device-assignment workflow. Show inactive devices and distinguish association provenance. Support multiple device associations per physical endpoint. Integrate the selector into future topology and house views when those views gain live assignment. Keep the existing browser device records and inventory mappings compatible during migration.

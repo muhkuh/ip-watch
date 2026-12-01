@@ -187,3 +187,13 @@ The manual inventory uses the same-origin `/api/v1/patch-panels/main` resource a
 `panelId` is `main`. Every port has `position` (1–12), `label`, `room`, `outlet`, `notes`, nullable `switchPort` (1–16), and Boolean `verified`. The URL determines the position for a single-port write. Text is trimmed. `label`, `room`, and `outlet` are up to 80 characters and `notes` up to 500. Empty strings represent unknown or unassigned values. An outlet requires a room. Outlet verification requires both fields. `switchPort: null` means unpatched. Live link state is unavailable in this phase.
 
 Writes must use the revision from the current panel and increment it on success. Import takes the export document with exactly one entry for each position. Revision mismatch returns `409 REVISION_CONFLICT`. Duplicate switch ports or room/outlet pairs return `409 DUPLICATE_SWITCH_PORT` or `409 DUPLICATE_OUTLET`. Outlet matching is case-insensitive. Validation errors return `422 INVALID_INVENTORY`. A malformed or oversized JSON body returns `400` or `413`. Disabled or unavailable inventory returns `503` with a specific inventory error code. An unauthorized request returns `401` before the JSON body is processed.
+## 11. Shared device inventory
+
+The authenticated `/api/v1/devices` resource requires enabled inventory storage. All responses use the versioned data wrapper and no-store policy.
+
+- `GET /api/v1/devices` returns the persistent device list with stable `id`, nullable `macAddress`, `routerName`, `localName`, address array, nullable `reportedActive`, nullable UTC `observedAt` and `manual` flag. Names and status are observations at the given time.
+- `POST /api/v1/devices` accepts `{ name, address, macAddress }` for a manual device. Address and MAC may be empty. A unique MAC allows later reconciliation with router observations.
+- `PUT /api/v1/devices/:id/name` accepts `{ localName }`, with null clearing the local name.
+- `GET /api/v1/devices/assignments/:kind/:target` lists device IDs and association sources. `PUT` accepts `{ deviceIds: [...] }` and replaces that endpoint's manual associations atomically. Kinds are `patch`, `switch`, `outlet` and `room`. Outlet targets encode a room/outlet pair as a JSON string.
+
+Automatic synchronization reconciles unique valid MAC addresses and retains missing records. The adapter exposes hostname, addresses, MAC and nullable router activity. Hosts lacking a usable MAC remain in the current network observation and need manual device creation for persistent assignment. Manual association writes leave other sources intact.

@@ -6,6 +6,7 @@
         <h1 class="font-heading text-3xl text-text">{{ text.title }}</h1>
       </div>
       <div class="flex flex-wrap gap-2">
+        <a routerLink="/network/devices" class="inline-flex min-h-[var(--tap-min)] items-center rounded-md border border-primary/40 px-3 text-sm font-semibold text-primary">{{ locale === 'de' ? 'Geräteverwaltung' : 'Device inventory' }}</a>
         <a routerLink="/network/patch-panel" class="inline-flex min-h-[var(--tap-min)] items-center rounded-md border border-primary/40 px-3 text-sm font-semibold text-primary">{{ text.patchPanel }}</a>
         <a routerLink="/network/diagnostics" class="inline-flex min-h-[var(--tap-min)] items-center rounded-md border border-primary/40 px-3 text-sm font-semibold text-primary">{{ locale === 'de' ? 'Diagnose' : 'Diagnostics' }}</a>
         <button type="button" (click)="refresh()" [disabled]="busy()"
@@ -14,6 +15,15 @@
         </button>
       </div>
     </header>
+
+    <nav class="mb-5 flex flex-wrap gap-2" [attr.aria-label]="locale === 'de' ? 'Netzwerkvisualisierung' : 'Network visualization'">
+      <a routerLink="/network/demo/topology" class="inline-flex min-h-[var(--tap-min)] items-center gap-2 rounded-md border border-primary/40 px-3 text-sm font-semibold text-primary">
+        {{ locale === 'de' ? 'Netzwerktopologie' : 'Network topology' }} <small class="text-muted">DEMO</small>
+      </a>
+      <a routerLink="/network/demo/wiring" class="inline-flex min-h-[var(--tap-min)] items-center gap-2 rounded-md border border-primary/40 px-3 text-sm font-semibold text-primary">
+        {{ locale === 'de' ? 'Physische Verkabelung' : 'Physical wiring' }} <small class="text-muted">DEMO</small>
+      </a>
+    </nav>
 
     <section class="rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)] p-4" aria-labelledby="network-router">
       @let data = snapshot();

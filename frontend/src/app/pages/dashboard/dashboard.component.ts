@@ -6,7 +6,8 @@ import { RouterLink } from '@angular/router';
 import { CreateDeviceInput, Device } from '../../models/device';
 import { AppConfigService } from '../../services/app-config.service';
 import { DeviceStoreService } from '../../services/device-store.service';
-import { NetworkApiService, DiscoveredHost } from '../../services/network-api.service';
+import { NetworkApiService, InventoryDevice } from '../../services/network-api.service';
+import { DeviceSelectorComponent } from '../../components/device-selector/device-selector.component';
 import { safeGetItem, safeSetItem } from '../../utils/storage';
 
 type Locale = 'de' | 'en';
@@ -184,7 +185,7 @@ const TEXTS = {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, DatePipe, FormsModule, RouterLink],
+  imports: [CommonModule, DatePipe, FormsModule, RouterLink, DeviceSelectorComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css'
 })
@@ -192,7 +193,8 @@ export class DashboardComponent implements OnDestroy {
   private readonly appConfig = inject(AppConfigService);
   private readonly store = inject(DeviceStoreService);
   private readonly networkApi = inject(NetworkApiService);
-  readonly discoveredHosts = signal<DiscoveredHost[]>([]);
+  readonly discoveredHosts = signal<InventoryDevice[]>([]);
+  readonly selectedInventory = signal<string[]>([]);
   readonly discoveryError = signal(false);
   private readonly splashVisibleState = signal(true);
   private readonly createDialogState = signal(false);
@@ -384,23 +386,29 @@ export class DashboardComponent implements OnDestroy {
 
   private loadDiscoveredHosts(): void {
     this.discoveredHosts.set([]);
+    this.selectedInventory.set(this.formState().inventoryDeviceId ? [this.formState().inventoryDeviceId!] : []);
     this.discoveryError.set(false);
-    this.networkApi.getDevices().subscribe({
-      next: (snapshot) => this.discoveredHosts.set(snapshot.hosts ?? []),
+    this.networkApi.getInventoryDevices().subscribe({
+      next: (devices) => this.discoveredHosts.set(devices),
       error: () => this.discoveryError.set(true)
     });
   }
 
-  selectDiscoveredHost(value: string): void {
-    const [hostIndex, addressIndex] = value.split(':').map(Number);
-    const host = this.discoveredHosts()[hostIndex];
-    const address = host?.addresses[addressIndex];
-    if (!address || address.includes(':')) return;
+  selectDiscoveredHost(ids: string[]): void {
+    const id = ids.find((entry) => !this.selectedInventory().includes(entry));
+    const host = this.discoveredHosts().find((entry) => entry.id === id);
+    this.selectedInventory.set(host ? [host.id] : []);
+    if (!host) {
+      this.formState.update((current) => ({ ...current, inventoryDeviceId: null, fritzMac: null }));
+      return;
+    }
+    const addresses = host.addresses.filter((address) => !address.includes(':'));
     this.formState.update((current) => ({
       ...current,
-      ip: address,
+      ip: addresses.length === 1 ? addresses[0] : current.ip,
       fritzMac: host.macAddress,
-      name: current.name || (host.hostname ?? '').slice(0, 40)
+      inventoryDeviceId: host.id,
+      name: host.localName || host.routerName || current.name
     }));
   }
 
@@ -413,7 +421,8 @@ export class DashboardComponent implements OnDestroy {
       ip: device.ip,
       probeProtocol: device.probeProtocol,
       probePort: device.probePort,
-      fritzMac: device.fritzMac ?? null
+      fritzMac: device.fritzMac ?? null,
+      inventoryDeviceId: device.inventoryDeviceId ?? null
     });
     this.createDialogState.set(true);
     this.submitErrorState.set('');
@@ -556,7 +565,8 @@ export class DashboardComponent implements OnDestroy {
       .replace(/\.{2,}/g, '.')
       .replace(/^\./, '')
       .slice(0, 15);
-    this.formState.update((current) => ({ ...current, ip: sanitized, fritzMac: null }));
+    this.selectedInventory.set([]);
+    this.formState.update((current) => ({ ...current, ip: sanitized, fritzMac: null, inventoryDeviceId: null }));
   }
 
   onProbeProtocolChange(value: '' | 'http' | 'https'): void {

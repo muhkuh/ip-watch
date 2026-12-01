@@ -16,6 +16,7 @@ export interface Device {
   latencyMs?: number | null;
   latencyHistory?: { at: string; latencyMs: number | null; responded: boolean | null }[];
   fritzMac?: string | null;
+  inventoryDeviceId?: string | null;
 }
 
 /**
@@ -28,4 +29,5 @@ export interface CreateDeviceInput {
   probeProtocol: 'http' | 'https' | null;
   probePort: number | null;
   fritzMac?: string | null;
+  inventoryDeviceId?: string | null;
 }

@@ -38,6 +38,7 @@ function createFritzCollector(env, apiToken, createAdapter = createFritzAdapter)
   let active;
   let stopped = false;
   let failures = 0;
+  let onSnapshot;
 
   if (enabled) {
     try {
@@ -59,6 +60,13 @@ function createFritzCollector(env, apiToken, createAdapter = createFritzAdapter)
       if (stopped) return;
       const observedAt = new Date().toISOString();
       snapshot = { router: result.router, hosts: result.hosts, mesh: result.mesh ?? null, meshError: result.meshError ?? null, observedAt, partial: result.partial };
+      if (onSnapshot) {
+        try {
+          onSnapshot(snapshot);
+        } catch {
+          console.error('[inventory] device synchronization failed');
+        }
+      }
       status.lastSuccessAt = observedAt;
       status.capabilities = result.capabilities;
       status.state = result.partial ? 'partial' : 'ready';
@@ -76,6 +84,9 @@ function createFritzCollector(env, apiToken, createAdapter = createFritzAdapter)
   }
 
   return {
+    onSnapshot(listener) {
+      onSnapshot = listener;
+    },
     start() {
       if (adapter && !stopped && !active && timer === undefined) void poll();
     },

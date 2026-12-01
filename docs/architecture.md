@@ -129,3 +129,12 @@ The diagnostics overview shows the latest sample and 24-hour counts of unanswere
 The opt-in inventory uses built-in `node:sqlite` on Node 24.15 or later and an explicitly configured absolute database path. Schema v1 initializes exactly twelve patch positions. It stores physical room/outlet labels and an optional planned or observed manual switch port assignment. The router observation path and browser-managed probe devices have no write access to these records. Live switch status remains unknown until switch collection is available.
 
 Each update or complete JSON import runs in a single write transaction. A panel revision detects competing writers, including multiple processes opening the same file. Validation checks the final combined mapping so duplicates are refused and mappings can move in a complete import. A failed transaction leaves the prior revision and contents intact. The service keeps health and legacy probe behavior available if inventory is disabled or configuration fails.
+
+## 11. Network visualization demo
+
+The Network page links to the lazy-loaded topology and physical wiring demos. Both routes use the same local fixtures and an in-memory mapping per switch profile. The topology stores node coordinates in a dedicated browser preference. Mapping edits and switch profile selection last for the current app session. The demos make no API requests and use no tracked device data. Foblex Flow renders Angular device cards, port anchors and orthogonal connections. The view model owns the relationship between cable endpoints, fixture observations and editable mappings.
+## 12. Shared device inventory
+
+The inventory database stores stable device IDs, independently maintained local aliases, FRITZ! names and the last usable observation. The collector synchronizes MAC-identified hosts after each successful poll, including partial observations, without deleting absent entries. The router's name and addresses update independently of manual device assignments. Devices without a usable MAC are visible in the network snapshot and can be created manually. The dashboard can link a tracked browser record to a shared ID while retaining legacy MAC associations and IndexedDB records.
+
+Device associations are stored independently from patch wiring with manual, observed or inferred provenance. Multiple devices can be assigned to each patch, switch, outlet or room target. The patch-panel JSON export covers patch wiring only. Device inventory and device associations are contained in the SQLite database and require database backup.

@@ -1,0 +1,41 @@
+export const visualizationText = {
+  de: {
+    network: 'Netzwerk', topology: 'Netzwerktopologie', wiring: 'Physische Verkabelung',
+    demo: 'Beispieldaten · nur lokal', canvas: 'Interaktives Netzwerkdiagramm', view: 'Visualisierungsansicht',
+    fit: 'Einpassen', reset: 'Layout zurücksetzen', zoomIn: 'Vergrößern', zoomOut: 'Verkleinern',
+    switchProfile: 'Switch-Profil', planned: '16 Ports · geplant', current: '8 Ports · aktuell',
+    filter: 'Clients filtern', filterPlaceholder: 'Clientname',
+    showClients: 'Clients ausklappen', hideClients: 'Clients einklappen',
+    devices: 'Geräte und Anschlüsse', ports: 'Ports', cables: 'Verbindungen',
+    inspect: 'Details und Auswahl', pick: 'Element auswählen', empty: 'Wähle ein Gerät, einen Port oder eine Verbindung.',
+    status: 'Status', source: 'Quelle', timestamp: 'Beispielzeitpunkt', linkType: 'Verbindung',
+    telemetry: 'Switch-Telemetrie', unavailable: 'Keine Messwerte verfügbar', panelTelemetry: 'Das Patchpanel ist passiv.',
+    edit: 'Zuordnung bearbeiten', patchPort: 'Patchpanel-Port', switchPort: 'Switch-Port', outlet: 'Raum / Anschlussdose',
+    save: 'Demo-Zuordnung speichern', saved: 'Demo-Zuordnung gespeichert.', none: 'Keine Zuordnung',
+    invalid: 'Diese Zuordnung ist ungültig.', duplicateSwitch: 'Dieser Switch-Port ist bereits zugeordnet.',
+    duplicateOutlet: 'Diese Anschlussdose ist bereits zugeordnet.',
+    panHelp: 'Hintergrund ziehen zum Verschieben. Auf Touchscreens mit zwei Fingern zoomen.',
+    deviceMove: 'Knoten verschieben', left: 'Nach links verschieben', right: 'Nach rechts verschieben',
+    up: 'Nach oben verschieben', down: 'Nach unten verschieben',
+    wired: 'LAN · durchgezogen', wireless: 'WLAN · gestrichelt'
+  },
+  en: {
+    network: 'Network', topology: 'Network topology', wiring: 'Physical wiring',
+    demo: 'Example data · local only', canvas: 'Interactive network diagram', view: 'Visualization view',
+    fit: 'Fit to view', reset: 'Reset layout', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
+    switchProfile: 'Switch profile', planned: '16 ports · planned', current: '8 ports · current',
+    filter: 'Filter clients', filterPlaceholder: 'Client name',
+    showClients: 'Expand clients', hideClients: 'Collapse clients',
+    devices: 'Devices and outlets', ports: 'Ports', cables: 'Connections',
+    inspect: 'Selection and details', pick: 'Select an item', empty: 'Select a device, port or connection.',
+    status: 'Status', source: 'Source', timestamp: 'Example timestamp', linkType: 'Connection',
+    telemetry: 'Switch telemetry', unavailable: 'No measurements available', panelTelemetry: 'The patch panel is passive.',
+    edit: 'Edit mapping', patchPort: 'Patch panel port', switchPort: 'Switch port', outlet: 'Room / outlet',
+    save: 'Save demo mapping', saved: 'Demo mapping saved.', none: 'Unassigned',
+    invalid: 'This mapping is invalid.', duplicateSwitch: 'This switch port is already mapped.',
+    duplicateOutlet: 'This outlet is already mapped.',
+    panHelp: 'Drag the background to pan. Pinch to zoom on touchscreens.',
+    deviceMove: 'Move node', left: 'Move left', right: 'Move right', up: 'Move up', down: 'Move down',
+    wired: 'LAN · solid', wireless: 'WLAN · dashed'
+  }
+};

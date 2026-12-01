@@ -11,6 +11,7 @@ It combines an Angular frontend with a Node.js probe host that performs ICMP pin
 - Health diagnostics page and verification scripts for runtime checks.
 - Optional read-only FRITZ!Box host inventory in the Network view.
 - Optional shared SQLite inventory for a twelve-position patch panel with JSON export/import.
+- Interactive network topology and physical wiring previews under Network, using local demo data.
 - Local Docker test setup and native Raspberry Pi deployment flow.
 
 ## Architecture Overview
